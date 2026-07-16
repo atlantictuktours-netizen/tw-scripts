@@ -278,24 +278,17 @@
                 content: `📊 **Relatório de Poder Militar - ${playerName}**`,
                 embeds: [
                     {
-                        title: "🛡️ TROPAS DEFENSIVAS",
-                        color: 3447003,
+                        color: 3066993,
                         fields: [
-                            { 
-                                name: "Unidades", 
-                                value: `<:lanceiro:1368839513891409972> **Lanças:** ${this.#formatNumber(total.spear)}\n<:espadachim:1368839514746785844> **Espadas:** ${this.#formatNumber(total.sword)}\n<:pesada:1368839517997498398> **Pesada:** ${this.#formatNumber(total.heavy)}\n<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}\n<:paladino:1368332901728391319> **Paladino:** ${this.#formatNumber(total.knight || 0)}${total.archer !== undefined ? `\n🏹 **Arqueiros:** ${this.#formatNumber(total.archer)}` : ''}`, 
-                                inline: true 
-                            }
-                        ]
-                    },
-                    {
-                        title: "⚔️ TROPAS OFENSIVAS",
-                        color: 15158332,
-                        fields: [
-                            { 
-                                name: "Unidades", 
-                                value: `<:viking:1368839515661139968> **Vikings:** ${this.#formatNumber(total.axe)}\n<:batedor:1368839512423137404> **Batedores:** ${this.#formatNumber(total.spy)}\n<:leve:1368839513077715016> **Leve:** ${this.#formatNumber(total.light)}\n<:ariete:1368839512033038387> **Aríetes:** ${this.#formatNumber(total.ram)}\n<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}\n<:paladino:1368332901728391319> **Paladino:** ${this.#formatNumber(total.knight || 0)}${total.marcher !== undefined ? `\n🏇 **Arq. Cavalo:** ${this.#formatNumber(total.marcher)}` : ''}`, 
-                                inline: true 
+                            {
+                                name: "🛡️ TROPAS DEFENSIVAS",
+                                value: `<:lanceiro:1368839513891409972> **Lanças:** ${this.#formatNumber(total.spear)}\n<:espadachim:1368839514746785844> **Espadas:** ${this.#formatNumber(total.sword)}\n<:pesada:1368839517997498398> **Pesada:** ${this.#formatNumber(total.heavy)}\n<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}${total.archer !== undefined ? `\n🏹 **Arqueiros:** ${this.#formatNumber(total.archer)}` : ''}`,
+                                inline: true
+                            },
+                            {
+                                name: "⚔️ TROPAS OFENSIVAS",
+                                value: `🪓 **Vikings:** ${this.#formatNumber(total.axe)}\n<:batedor:1368839512423137404> **Batedores:** ${this.#formatNumber(total.spy)}\n🐴 **Leve:** ${this.#formatNumber(total.light)}\n🐏 **Aríetes:** ${this.#formatNumber(total.ram)}\n<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}${total.marcher !== undefined ? `\n🏇 **Arq. Cavalo:** ${this.#formatNumber(total.marcher)}` : ''}`,
+                                inline: true
                             },
                             {
                                 name: "🔥 Análise de Nukes",
