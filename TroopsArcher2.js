@@ -287,7 +287,7 @@
                             },
                             {
                                 name: "⚔️ TROPAS OFENSIVAS",
-                                value: `<:viking:1368839515661139968> **Vikings:** ${this.#formatNumber(total.axe)}\n<:batedor:1368839512423137404> **Batedores:** ${this.#formatNumber(total.spy)}\n<:leve:1368839513077715016> **Leve:** ${this.#formatNumber(total.light)}\n<:ariete:1368839512033038387> **Aríetes:** ${this.#formatNumber(total.ram)}\n<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}${total.marcher !== undefined ? `\n🏇 **Arq. Cavalo:** ${this.#formatNumber(total.marcher)}` : ''}`,
+                                value: `🪓 **Vikings:** ${this.#formatNumber(total.axe)}\n<:batedor:1368839512423137404> **Batedores:** ${this.#formatNumber(total.spy)}\n🐴 **Leve:** ${this.#formatNumber(total.light)}\n🐏 **Aríetes:** ${this.#formatNumber(total.ram)}\n<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}${total.marcher !== undefined ? `\n🏇 **Arq. Cavalo:** ${this.#formatNumber(total.marcher)}` : ''}`,
                                 inline: true
                             },
                             {
