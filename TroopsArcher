@@ -49,7 +49,7 @@
             const allTranslations = VillagesTroopsCounter.translations();
             this.UserTranslation = allTranslations[game_data.locale] || allTranslations.pt_PT;
             
-            const forbidden = ['militia', 'archer', 'marcher'];
+            const forbidden = ['militia'];
             this.availableUnits = (Array.isArray(game_data.units) ? [...game_data.units] : [])
                                   .filter(u => !forbidden.includes(u));
 
@@ -257,7 +257,7 @@
 
         #getTroopsBBCode(totalTroops, nukes) {
             let bbCode = `[b]Contagem de Tropas (${this.#getServerTime()})[/b]\n[b]Grupo Atual:[/b] ${this.#getCurrentGroupName()}\n\n`;
-            const labels = { spear: 'Lanceiros', sword: 'Espadachins', axe: 'Vikings', spy: 'Batedores', light: 'Cavalaria Leve', heavy: 'Cavalaria Pesada', ram: 'Aríetes', catapult: 'Catapultas', knight: 'Paladinos' };
+            const labels = { spear: 'Lanceiros', sword: 'Espadachins', axe: 'Vikings', archer: 'Arqueiros', spy: 'Batedores', light: 'Cavalaria Leve', marcher: 'Arqueiros a Cavalo', heavy: 'Cavalaria Pesada', ram: 'Aríetes', catapult: 'Catapultas', knight: 'Paladinos' };
             for (let [key, value] of Object.entries(totalTroops)) { if(this.availableUnits.includes(key)) bbCode += `[unit]${key}[/unit] [b]${this.#formatNumber(value)}[/b] ${labels[key] || key}\n`; }
             
             bbCode += `\n[b]🔥 Análise de Nukes:[/b]\n`;
@@ -283,7 +283,7 @@
                         fields: [
                             { 
                                 name: "Unidades", 
-                                value: `<:lanceiro:1368839513891409972> **Lanças:** ${this.#formatNumber(total.spear)}\n<:espadachim:1368839514746785844> **Espadas:** ${this.#formatNumber(total.sword)}\n<:pesada:1368839517997498398> **Pesada:** ${this.#formatNumber(total.heavy)}\n<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}\n<:paladino:1368332901728391319> **Paladino:** ${this.#formatNumber(total.knight || 0)}`, 
+                                value: `<:lanceiro:1368839513891409972> **Lanças:** ${this.#formatNumber(total.spear)}\n<:espadachim:1368839514746785844> **Espadas:** ${this.#formatNumber(total.sword)}\n<:pesada:1368839517997498398> **Pesada:** ${this.#formatNumber(total.heavy)}\n<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}\n<:paladino:1368332901728391319> **Paladino:** ${this.#formatNumber(total.knight || 0)}${total.archer !== undefined ? `\n🏹 **Arqueiros:** ${this.#formatNumber(total.archer)}` : ''}`, 
                                 inline: true 
                             }
                         ]
@@ -294,7 +294,7 @@
                         fields: [
                             { 
                                 name: "Unidades", 
-                                value: `<:viking:1368839515661139968> **Vikings:** ${this.#formatNumber(total.axe)}\n<:batedor:1368839512423137404> **Batedores:** ${this.#formatNumber(total.spy)}\n<:leve:1368839513077715016> **Leve:** ${this.#formatNumber(total.light)}\n<:ariete:1368839512033038387> **Aríetes:** ${this.#formatNumber(total.ram)}\n<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}\n<:paladino:1368332901728391319> **Paladino:** ${this.#formatNumber(total.knight || 0)}`, 
+                                value: `<:viking:1368839515661139968> **Vikings:** ${this.#formatNumber(total.axe)}\n<:batedor:1368839512423137404> **Batedores:** ${this.#formatNumber(total.spy)}\n<:leve:1368839513077715016> **Leve:** ${this.#formatNumber(total.light)}\n<:ariete:1368839512033038387> **Aríetes:** ${this.#formatNumber(total.ram)}\n<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}\n<:paladino:1368332901728391319> **Paladino:** ${this.#formatNumber(total.knight || 0)}${total.marcher !== undefined ? `\n🏇 **Arq. Cavalo:** ${this.#formatNumber(total.marcher)}` : ''}`, 
                                 inline: true 
                             },
                             {
@@ -378,6 +378,7 @@
                     <div class="neon-unit-grid">
                         ${renderCard('spear', total.spear, 'LANÇAS')} ${renderCard('sword', total.sword, 'ESPADAS')}
                         ${renderCard('heavy', total.heavy, 'PESADA')} ${renderCard('catapult', total.catapult, 'CATAS')}
+                        ${total.archer !== undefined ? renderCard('archer', total.archer, 'ARQUEIROS') : ''}
                         ${total.knight !== undefined ? renderCard('knight', total.knight, 'PALADINO') : ''}
                     </div>
                 </div>
@@ -387,6 +388,7 @@
                         ${renderCard('axe', total.axe, 'VIKINGS')} ${renderCard('spy', total.spy, 'BATEDOR')}
                         ${renderCard('light', total.light, 'LEVE')} ${renderCard('ram', total.ram, 'ARÍETE')}
                         ${renderCard('catapult', total.catapult, 'CATAS')}
+                        ${total.marcher !== undefined ? renderCard('marcher', total.marcher, 'ARQ. CAVALO') : ''}
                     </div>
                     
                     <div class="neon-panel-head" style="margin-top: 20px;"><h4>🔥 ANÁLISE DE NUKES</h4></div>
