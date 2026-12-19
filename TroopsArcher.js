@@ -13,7 +13,9 @@
                 pt_PT: {
                     title: 'SISTEMA MILITAR :: HUD',
                     subtitle: 'Análise de Poder [CASA + BUSCA]',
-                    home: 'ALDEIAS',
+                    home: 'NA ALDEIA',
+                    support: 'APOIO ENVIADO',
+                    transit: 'EM TRÂNSITO',
                     scavenging: 'BUSCAS',
                     total: 'TOTAL SISTEMA',
                     defensiveTotal: '🛡️ NÚCLEO DEFENSIVO',
@@ -48,10 +50,10 @@
         constructor() {
             const allTranslations = VillagesTroopsCounter.translations();
             this.UserTranslation = allTranslations[game_data.locale] || allTranslations.pt_PT;
-            
+
             const forbidden = ['militia'];
             this.availableUnits = (Array.isArray(game_data.units) ? [...game_data.units] : [])
-                                  .filter(u => !forbidden.includes(u));
+                .filter(u => !forbidden.includes(u));
 
             this.worldConfig = null;
             this.isScavengingWorld = false;
@@ -59,7 +61,10 @@
         }
 
         async init() {
-            if (!game_data.features.Premium.active) { UI.ErrorMessage(this.UserTranslation.errorMessages.premiumRequired); return; }
+            if (!game_data.features.Premium.active) {
+                UI.ErrorMessage(this.UserTranslation.errorMessages.premiumRequired);
+                return;
+            }
             await this.#initWorldConfig();
             await this.#createUI();
         }
@@ -68,7 +73,15 @@
             let worldConfig = localStorage.getItem(this.worldConfigFileName);
             if (worldConfig === null) worldConfig = await this.#getWorldConfig();
             this.worldConfig = typeof worldConfig === 'string' ? $.parseXML(worldConfig) : worldConfig;
-            try { this.isScavengingWorld = this.worldConfig.getElementsByTagName('config')[0].getElementsByTagName('game')[0].getElementsByTagName('scavenging')[0].textContent.trim() === '1'; } catch (e) { throw e; }
+            try {
+                this.isScavengingWorld = this.worldConfig
+                    .getElementsByTagName('config')[0]
+                    .getElementsByTagName('game')[0]
+                    .getElementsByTagName('scavenging')[0]
+                    .textContent.trim() === '1';
+            } catch (e) {
+                throw e;
+            }
         }
 
         async #getWorldConfig() {
@@ -79,72 +92,108 @@
             return xmlString;
         }
 
-        async #waitMilliseconds(lastRunTime, ms = 0) { await new Promise(res => { setTimeout(res, Math.max((lastRunTime || 0) + ms - Date.now(), 0)); }); }
+        async #waitMilliseconds(lastRunTime, ms = 0) {
+            await new Promise(res => {
+                setTimeout(res, Math.max((lastRunTime || 0) + ms - Date.now(), 0));
+            });
+        }
 
         #generateUrl(screen, mode = null, extraParams = {}) {
             let url = `/game.php?village=${game_data.village.id}&screen=${screen}`;
             if (mode !== null) url += `&mode=${mode}`;
-            $.each(extraParams, function (key, value) { url += `&${key}=${value}`; });
+            $.each(extraParams, function (key, value) {
+                url += `&${key}=${value}`;
+            });
             if (game_data.player.sitter !== "0") url += "&t=" + game_data.player.id;
             return url;
         }
 
-        #initTroops() { const troops = {}; this.availableUnits.forEach(unit => { troops[unit] = 0; }); return troops; }
+        #initTroops() {
+            const troops = {};
+            this.availableUnits.forEach(unit => {
+                troops[unit] = 0;
+            });
+            return troops;
+        }
 
         #fetchHtmlPage(url) {
             let tempData = null;
-            $.ajax({ async: false, url: url, type: 'GET', success: data => { tempData = data; }, error: () => { console.error("Erro ao carregar URL"); } });
+            $.ajax({
+                async: false,
+                url: url,
+                type: 'GET',
+                success: data => { tempData = data; },
+                error: () => { console.error("Erro ao carregar URL"); }
+            });
             return tempData;
         }
 
         #getUnitPop(unit) {
-            const pops = { spear: 1, sword: 1, axe: 1, archer: 1, spy: 2, light: 4, marcher: 5, heavy: 6, ram: 5, catapult: 8, knight: 10, snob: 100, militia: 0 };
+            const pops = {
+                spear: 1, sword: 1, axe: 1, archer: 1,
+                spy: 2, light: 4, marcher: 5, heavy: 6,
+                ram: 5, catapult: 8, knight: 10, snob: 100,
+                militia: 0
+            };
             return pops[unit] || 0;
         }
 
         // Lógica Isolada para calcular Nukes (Casa + Fora + Em Trânsito)
         async #getNukesData() {
             const nukes = { full: 0, threeQuarters: 0, half: 0, quarter: 0 };
-            let currentPage = 0; 
+            let currentPage = 0;
             let lastRunTime = Date.now();
+
             await this.#setMaxLinesPerPage('overview_villages', 'units', 1000);
             await this.#waitMilliseconds(lastRunTime, 200);
+
             let lastVillageId = null;
-            
             const offUnitsToCount = ['axe', 'light', 'ram', 'catapult'];
-            if (this.availableUnits.includes('marcher')) offUnitsToCount.push('marcher');
+
+            if (this.availableUnits.includes('marcher')) {
+                offUnitsToCount.push('marcher');
+            }
 
             do {
                 lastRunTime = Date.now();
-                const rawPage = this.#fetchHtmlPage(this.#generateUrl('overview_villages', 'units', { page: currentPage }));
+                const rawPage = this.#fetchHtmlPage(
+                    this.#generateUrl('overview_villages', 'units', { page: currentPage })
+                );
+
                 if (!rawPage) break;
+
                 const overviewTroopsPage = $.parseHTML(rawPage);
                 const troopsTable = $(overviewTroopsPage).find('#units_table tbody');
+
                 if (!troopsTable.length) break;
-                
-                const lastVillageIdTemp = $(troopsTable).find('span[data-id]').eq(0).attr('data-id') || $(troopsTable).find('tr:eq(0) td:eq(0)').text().trim();
+
+                const lastVillageIdTemp =
+                    $(troopsTable).find('span[data-id]').eq(0).attr('data-id') ||
+                    $(troopsTable).find('tr:eq(0) td:eq(0)').text().trim();
+
                 if (!lastVillageIdTemp || lastVillageId === lastVillageIdTemp) break;
                 lastVillageId = lastVillageIdTemp;
-                
+
                 const headers = $(overviewTroopsPage).find('#units_table thead th img');
                 const unitIndices = {};
+
                 headers.each((idx, img) => {
                     const unitMatch = $(img).attr('src').match(/unit_(\w+)/);
                     if (unitMatch && offUnitsToCount.includes(unitMatch[1])) {
-                        unitIndices[unitMatch[1]] = idx; 
+                        unitIndices[unitMatch[1]] = idx;
                     }
                 });
 
                 $.each(troopsTable, (_, tbodyObj) => {
                     let offPop = 0;
                     const rows = $(tbodyObj).find('tr');
-                    
+
                     // Row 0 = Casa, Row 2 = Fora, Row 3 = Em trânsito
                     [0, 2, 3].forEach(rIdx => {
                         if (rows.length > rIdx) {
                             const row = rows.eq(rIdx);
+
                             Object.entries(unitIndices).forEach(([unit, idx]) => {
-                                // CORREÇÃO: A primeira linha (Casa) tem a coluna do nome da aldeia (+2). As outras não (+1).
                                 const colOffset = (rIdx === 0) ? 2 : 1;
                                 const valStr = row.find('td').eq(idx + colOffset).text().trim();
                                 const val = parseInt(valStr, 10) || 0;
@@ -153,97 +202,273 @@
                         }
                     });
 
-                    // Classificação de Nukes (sem Nobres)
                     if (offPop >= 18500) nukes.full++;
                     else if (offPop >= 13500) nukes.threeQuarters++;
                     else if (offPop >= 10000) nukes.half++;
                     else if (offPop >= 5000) nukes.quarter++;
                 });
-                currentPage++; await this.#waitMilliseconds(lastRunTime, 200);
+
+                currentPage++;
+                await this.#waitMilliseconds(lastRunTime, 200);
             } while (true);
-            
+
             return nukes;
         }
 
         async #getTroopsScavengingWorldObj() {
-            const troopsObj = { villagesTroops: this.#initTroops(), scavengingTroops: this.#initTroops() };
-            let currentPage = 0; let lastRunTime = null;
+            const troopsObj = {
+                villagesTroops: this.#initTroops(),
+                supportTroops: this.#initTroops(),
+                transitTroops: this.#initTroops(),
+                scavengingTroops: this.#initTroops()
+            };
+
+            let currentPage = 0;
+            let lastRunTime = null;
+
             do {
-                const scavengingObject = await getScavengeMassScreenJson(this, currentPage, lastRunTime);
-                if (!scavengingObject) return troopsObj; if (scavengingObject.length === 0) break;
+                const scavengingObject = await getScavengeMassScreenJson(
+                    this, currentPage, lastRunTime
+                );
+
+                if (!scavengingObject) break;
+                if (scavengingObject.length === 0) break;
+
                 lastRunTime = Date.now();
+
                 $.each(scavengingObject, (_, villageData) => {
-                    $.each(villageData.unit_counts_home || {}, (key, value) => { if (this.availableUnits.includes(key)) troopsObj.villagesTroops[key] += value; });
-                    $.each(villageData.options || [], (_, option) => { if (option.scavenging_squad !== null) { $.each(option.scavenging_squad.unit_counts || {}, (key, value) => { if (this.availableUnits.includes(key)) troopsObj.scavengingTroops[key] += value; }); } });
+                    $.each(villageData.unit_counts_home || {}, (key, value) => {
+                        if (this.availableUnits.includes(key)) {
+                            troopsObj.villagesTroops[key] += value;
+                        }
+                    });
+
+                    $.each(villageData.options || [], (_, option) => {
+                        if (option.scavenging_squad !== null) {
+                            $.each(option.scavenging_squad.unit_counts || {}, (key, value) => {
+                                if (this.availableUnits.includes(key)) {
+                                    troopsObj.scavengingTroops[key] += value;
+                                }
+                            });
+                        }
+                    });
                 });
+
                 currentPage++;
             } while (true);
+
+            // Recolhe apoio enviado e tropas em trânsito na visão geral.
+            await this.#getSupportAndTransitTroops(troopsObj);
             return troopsObj;
-            
+
             async function getScavengeMassScreenJson(currentObj, cp = 0, lrt = 0) {
                 await currentObj.#waitMilliseconds(lrt, 200);
-                const html = currentObj.#fetchHtmlPage(currentObj.#generateUrl('place', 'scavenge_mass', { page: cp }));
+
+                const html = currentObj.#fetchHtmlPage(
+                    currentObj.#generateUrl('place', 'scavenge_mass', { page: cp })
+                );
+
                 if (!html) return false;
+
                 const matches = html.match(/ScavengeMassScreen[\s\S]*?(,\n *\[.*?\}{0,3}\],\n)/);
                 if (!matches || matches.length <= 1) return false;
-                let json = matches[1]; json = json.substring(json.indexOf('[')); json = json.substring(0, json.length - 2);
-                try { return JSON.parse(json); } catch (e) { return false; }
+
+                let json = matches[1];
+                json = json.substring(json.indexOf('['));
+                json = json.substring(0, json.length - 2);
+
+                try {
+                    return JSON.parse(json);
+                } catch (e) {
+                    return false;
+                }
             }
         }
 
         async #getTroopsNonScavengingWorldObj() {
-            const troopsObj = { villagesTroops: this.#initTroops(), scavengingTroops: this.#initTroops() };
-            let currentPage = 0; let lastRunTime = Date.now();
+            const troopsObj = {
+                villagesTroops: this.#initTroops(),
+                supportTroops: this.#initTroops(),
+                transitTroops: this.#initTroops(),
+                scavengingTroops: this.#initTroops()
+            };
+
+            let currentPage = 0;
+            let lastRunTime = Date.now();
+
             await this.#setMaxLinesPerPage('overview_villages', 'units', 1000);
             await this.#waitMilliseconds(lastRunTime, 200);
+
             let lastVillageId = null;
+
             do {
                 lastRunTime = Date.now();
-                const rawPage = this.#fetchHtmlPage(this.#generateUrl('overview_villages', 'units', { page: currentPage }));
+
+                const rawPage = this.#fetchHtmlPage(
+                    this.#generateUrl('overview_villages', 'units', { page: currentPage })
+                );
+
                 if (!rawPage) break;
+
                 const overviewTroopsPage = $.parseHTML(rawPage);
                 const troopsTable = $(overviewTroopsPage).find('#units_table tbody');
+
                 if (!troopsTable.length) break;
+
                 const lastVillageIdTemp = $(troopsTable).find('span').eq(0).attr('data-id');
+
                 if (!lastVillageIdTemp || lastVillageId === lastVillageIdTemp) break;
                 lastVillageId = lastVillageIdTemp;
+
                 $.each(troopsTable, (_, tbodyObj) => {
                     const headers = $(overviewTroopsPage).find('#units_table thead th img');
+
                     headers.each((idx, img) => {
                         const unitMatch = $(img).attr('src').match(/unit_(\w+)/);
-                        if (unitMatch) {
-                            const unitName = unitMatch[1];
-                            if (this.availableUnits.includes(unitName)) {
-                                const val = parseInt($(tbodyObj).find('tr').eq(0).find('td').eq(idx+2).text().trim(), 10) || 0;
-                                troopsObj.villagesTroops[unitName] += val;
-                            }
-                        }
+                        if (!unitMatch) return;
+
+                        const unitName = unitMatch[1];
+                        if (!this.availableUnits.includes(unitName)) return;
+
+                        const rows = $(tbodyObj).find('tr');
+
+                        // Linha 0 = tropas na aldeia; linha 1 = apoio recebido (excluído);
+                        // linha 2 = apoio enviado; linha 3 = tropas em trânsito.
+                        const homeValue = parseInt(
+                            rows.eq(0).find('td').eq(idx + 2).text().trim(), 10
+                        ) || 0;
+
+                        const supportValue = parseInt(
+                            rows.eq(2).find('td').eq(idx + 1).text().trim(), 10
+                        ) || 0;
+
+                        const transitValue = parseInt(
+                            rows.eq(3).find('td').eq(idx + 1).text().trim(), 10
+                        ) || 0;
+
+                        troopsObj.villagesTroops[unitName] += homeValue;
+                        troopsObj.supportTroops[unitName] += supportValue;
+                        troopsObj.transitTroops[unitName] += transitValue;
                     });
                 });
-                currentPage++; await this.#waitMilliseconds(lastRunTime, 200);
+
+                currentPage++;
+                await this.#waitMilliseconds(lastRunTime, 200);
             } while (true);
+
             return troopsObj;
+        }
+
+        // Nos mundos com buscas, a página de buscas dá as tropas na aldeia.
+        // Esta função recolhe apenas apoio enviado (linha 2) e trânsito (linha 3),
+        // ignorando a linha 1, que corresponde a apoio recebido.
+        async #getSupportAndTransitTroops(troopsObj) {
+            let currentPage = 0;
+            let lastRunTime = Date.now();
+
+            await this.#setMaxLinesPerPage('overview_villages', 'units', 1000);
+            await this.#waitMilliseconds(lastRunTime, 200);
+
+            let lastVillageId = null;
+
+            do {
+                lastRunTime = Date.now();
+
+                const rawPage = this.#fetchHtmlPage(
+                    this.#generateUrl('overview_villages', 'units', { page: currentPage })
+                );
+
+                if (!rawPage) break;
+
+                const overviewTroopsPage = $.parseHTML(rawPage);
+                const troopsTable = $(overviewTroopsPage).find('#units_table tbody');
+
+                if (!troopsTable.length) break;
+
+                const lastVillageIdTemp =
+                    $(troopsTable).find('span[data-id]').eq(0).attr('data-id') ||
+                    $(troopsTable).find('tr:eq(0) td:eq(0)').text().trim();
+
+                if (!lastVillageIdTemp || lastVillageId === lastVillageIdTemp) break;
+                lastVillageId = lastVillageIdTemp;
+
+                const headers = $(overviewTroopsPage).find('#units_table thead th img');
+                const unitIndices = {};
+
+                headers.each((idx, img) => {
+                    const unitMatch = $(img).attr('src').match(/unit_(\w+)/);
+                    if (unitMatch && this.availableUnits.includes(unitMatch[1])) {
+                        unitIndices[unitMatch[1]] = idx;
+                    }
+                });
+
+                $.each(troopsTable, (_, tbodyObj) => {
+                    const rows = $(tbodyObj).find('tr');
+
+                    Object.entries(unitIndices).forEach(([unit, idx]) => {
+                        // As linhas 2 e 3 não têm a coluna adicional do nome da aldeia.
+                        const supportValue = parseInt(
+                            rows.eq(2).find('td').eq(idx + 1).text().trim(), 10
+                        ) || 0;
+
+                        const transitValue = parseInt(
+                            rows.eq(3).find('td').eq(idx + 1).text().trim(), 10
+                        ) || 0;
+
+                        troopsObj.supportTroops[unit] += supportValue;
+                        troopsObj.transitTroops[unit] += transitValue;
+                    });
+                });
+
+                currentPage++;
+                await this.#waitMilliseconds(lastRunTime, 200);
+            } while (true);
         }
 
         async #setMaxLinesPerPage(screen, mode, value) {
             const form = document.createElement("form");
-            $.each({ page_size: value, h: game_data.csrf }, (key, val) => { const input = document.createElement('input'); input.name = key; input.value = val; form.appendChild(input); });
-            $.ajax({ type: 'POST', url: this.#generateUrl(screen, mode, { action: 'change_page_size', type: 'all' }), data: $(form).serialize(), async: false });
+
+            $.each({ page_size: value, h: game_data.csrf }, (key, val) => {
+                const input = document.createElement('input');
+                input.name = key;
+                input.value = val;
+                form.appendChild(input);
+            });
+
+            $.ajax({
+                type: 'POST',
+                url: this.#generateUrl(screen, mode, { action: 'change_page_size', type: 'all' }),
+                data: $(form).serialize(),
+                async: false
+            });
         }
 
         #getGroupsObj() {
-            const html = $.parseHTML(this.#fetchHtmlPage(this.#generateUrl('overview_villages', 'groups', { type: 'static' })));
+            const html = $.parseHTML(
+                this.#fetchHtmlPage(this.#generateUrl('overview_villages', 'groups', { type: 'static' }))
+            );
+
             let groupsArr = {};
+
             $(html).find('.vis_item').find('a,strong').each((_, group) => {
                 const val = $(group).text().trim();
                 groupsArr[group.getAttribute('data-group-id')] = val.substring(1, val.length - 1);
             });
+
             return groupsArr;
         }
 
         #buildTotalTroopsObj(troopsObj) {
             const merged = {};
-            this.availableUnits.forEach(unit => { merged[unit] = (troopsObj.villagesTroops[unit] || 0) + (troopsObj.scavengingTroops[unit] || 0); });
+
+            this.availableUnits.forEach(unit => {
+                merged[unit] =
+                    (troopsObj.villagesTroops[unit] || 0) +
+                    (troopsObj.supportTroops[unit] || 0) +
+                    (troopsObj.transitTroops[unit] || 0) +
+                    (troopsObj.scavengingTroops[unit] || 0);
+            });
+
             return merged;
         }
 
@@ -252,27 +477,83 @@
             return (game_data.group_id && groups[game_data.group_id]) || this.UserTranslation.noGroup;
         }
 
-        #getServerTime() { return $('#serverDate').text() + ' ' + $('#serverTime').text(); }
-        #formatNumber(value) { return new Intl.NumberFormat('pt-PT').format(Number(value || 0)); }
+        #getServerTime() {
+            return $('#serverDate').text() + ' ' + $('#serverTime').text();
+        }
 
-        #getTroopsBBCode(totalTroops, nukes) {
-            let bbCode = `[b]Contagem de Tropas (${this.#getServerTime()})[/b]\n[b]Grupo Atual:[/b] ${this.#getCurrentGroupName()}\n\n`;
-            const labels = { spear: 'Lanceiros', sword: 'Espadachins', axe: 'Vikings', archer: 'Arqueiros', spy: 'Batedores', light: 'Cavalaria Leve', marcher: 'Arqueiros a Cavalo', heavy: 'Cavalaria Pesada', ram: 'Aríetes', catapult: 'Catapultas', knight: 'Paladinos' };
-            for (let [key, value] of Object.entries(totalTroops)) { if(this.availableUnits.includes(key)) bbCode += `[unit]${key}[/unit] [b]${this.#formatNumber(value)}[/b] ${labels[key] || key}\n`; }
-            
+        #formatNumber(value) {
+            return new Intl.NumberFormat('pt-PT').format(Number(value || 0));
+        }
+
+        #getTroopsBBCode(troopsObj, totalTroops, nukes) {
+            let bbCode =
+                `[b]Contagem de Tropas (${this.#getServerTime()})[/b]\n` +
+                `[b]Grupo Atual:[/b] ${this.#getCurrentGroupName()}\n\n`;
+
+            const labels = {
+                spear: 'Lanceiros',
+                sword: 'Espadachins',
+                axe: 'Vikings',
+                archer: 'Arqueiros',
+                spy: 'Batedores',
+                light: 'Cavalaria Leve',
+                marcher: 'Arqueiros a Cavalo',
+                heavy: 'Cavalaria Pesada',
+                ram: 'Aríetes',
+                catapult: 'Catapultas',
+                knight: 'Paladinos',
+                snob: 'Nobre'
+            };
+
+            bbCode += `[b]TOTAL GERAL POR UNIDADE[/b]\n`;
+
+            for (const [key, value] of Object.entries(totalTroops)) {
+                if (this.availableUnits.includes(key)) {
+                    bbCode += `[unit]${key}[/unit] [b]${this.#formatNumber(value)}[/b] ${labels[key] || key}\n`;
+                }
+            }
+
+            const categories = [
+                ['NA ALDEIA', 'villagesTroops'],
+                ['APOIO ENVIADO', 'supportTroops'],
+                ['EM TRÂNSITO', 'transitTroops']
+            ];
+
+            if (this.isScavengingWorld) {
+                categories.push(['BUSCAS', 'scavengingTroops']);
+            }
+
+            bbCode += `\n[b]📊 DISTRIBUIÇÃO DAS TROPAS[/b]\n`;
+
+            categories.forEach(([label, property]) => {
+                bbCode += `\n[b]${label}[/b]\n`;
+
+                this.availableUnits.forEach(unit => {
+                    const amount = (troopsObj[property] && troopsObj[property][unit]) || 0;
+                    bbCode += `[unit]${unit}[/unit] [b]${this.#formatNumber(amount)}[/b]\n`;
+                });
+            });
+
             bbCode += `\n[b]🔥 Análise de Nukes:[/b]\n`;
             bbCode += `Fulls: [b]${nukes.full}[/b]\n`;
             bbCode += `3/4 Fulls: [b]${nukes.threeQuarters}[/b]\n`;
             bbCode += `1/2 Fulls: [b]${nukes.half}[/b]\n`;
             bbCode += `1/4 Fulls: [b]${nukes.quarter}[/b]\n`;
-            
+
             return bbCode;
         }
 
         #sendToDiscordEnhanced(total, nukes) {
             const playerName = game_data.player.name;
             const currentGroup = this.#getCurrentGroupName();
-            if (typeof webhookURL !== 'string' || !webhookURL.startsWith('https://discord.com/api/webhooks/')) { alert("❌ Webhook inválido!"); return; }
+
+            if (
+                typeof webhookURL !== 'string' ||
+                !webhookURL.startsWith('https://discord.com/api/webhooks/')
+            ) {
+                alert("❌ Webhook inválido!");
+                return;
+            }
 
             const embedData = {
                 content: `📊 **Relatório de Poder Militar - ${playerName}**`,
@@ -282,41 +563,78 @@
                         fields: [
                             {
                                 name: "🛡️ TROPAS DEFENSIVAS",
-                                value: `<:lanceiro:1368839513891409972> **Lanças:** ${this.#formatNumber(total.spear)}\n<:espadachim:1368839514746785844> **Espadas:** ${this.#formatNumber(total.sword)}\n<:pesada:1368839517997498398> **Pesada:** ${this.#formatNumber(total.heavy)}\n<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}${total.archer !== undefined ? `\n🏹 **Arqueiros:** ${this.#formatNumber(total.archer)}` : ''}`,
+                                value:
+                                    `<:lanceiro:1368839513891409972> **Lanças:** ${this.#formatNumber(total.spear)}\n` +
+                                    `<:espadachim:1368839514746785844> **Espadas:** ${this.#formatNumber(total.sword)}\n` +
+                                    `<:pesada:1368839517997498398> **Pesada:** ${this.#formatNumber(total.heavy)}\n` +
+                                    `<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}` +
+                                    `${total.archer !== undefined ? `\n🏹 **Arqueiros:** ${this.#formatNumber(total.archer)}` : ''}`,
                                 inline: true
                             },
                             {
                                 name: "⚔️ TROPAS OFENSIVAS",
-                                value: `🪓 **Vikings:** ${this.#formatNumber(total.axe)}\n<:batedor:1368839512423137404> **Batedores:** ${this.#formatNumber(total.spy)}\n🐴 **Leve:** ${this.#formatNumber(total.light)}\n🐏 **Aríetes:** ${this.#formatNumber(total.ram)}\n<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}${total.marcher !== undefined ? `\n🏇 **Arq. Cavalo:** ${this.#formatNumber(total.marcher)}` : ''}`,
+                                value:
+                                    `🪓 **Vikings:** ${this.#formatNumber(total.axe)}\n` +
+                                    `<:batedor:1368839512423137404> **Batedores:** ${this.#formatNumber(total.spy)}\n` +
+                                    `🐴 **Leve:** ${this.#formatNumber(total.light)}\n` +
+                                    `🐏 **Aríetes:** ${this.#formatNumber(total.ram)}\n` +
+                                    `<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}` +
+                                    `${total.marcher !== undefined ? `\n🏇 **Arq. Cavalo:** ${this.#formatNumber(total.marcher)}` : ''}`,
                                 inline: true
                             },
                             {
                                 name: "🔥 Análise de Nukes",
-                                value: `**Fulls:** ${nukes.full}\n**3/4 Fulls:** ${nukes.threeQuarters}\n**1/2 Fulls:** ${nukes.half}\n**1/4 Fulls:** ${nukes.quarter}`,
+                                value:
+                                    `**Fulls:** ${nukes.full}\n` +
+                                    `**3/4 Fulls:** ${nukes.threeQuarters}\n` +
+                                    `**1/2 Fulls:** ${nukes.half}\n` +
+                                    `**1/4 Fulls:** ${nukes.quarter}`,
                                 inline: true
                             }
                         ],
-                        footer: { text: `Mundo: ${game_data.world} | Grupo: ${currentGroup} | ${this.#getServerTime()}` }
+                        footer: {
+                            text: `Mundo: ${game_data.world} | Grupo: ${currentGroup} | ${this.#getServerTime()}`
+                        }
                     }
                 ]
             };
 
             $('#dd-send-discord').text('Transmitindo...').prop('disabled', true);
-            $.ajax({ url: webhookURL, method: 'POST', contentType: 'application/json', data: JSON.stringify(embedData), success: () => { alert("DADOS TRANSMITIDOS!"); $('#dd-send-discord').text('Transmitir Discord').prop('disabled', false); }, error: () => { alert("Erro na transmissão."); $('#dd-send-discord').text('Transmitir Discord').prop('disabled', false); } });
+
+            $.ajax({
+                url: webhookURL,
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(embedData),
+                success: () => {
+                    alert("DADOS TRANSMITIDOS!");
+                    $('#dd-send-discord').text('Transmitir Discord').prop('disabled', false);
+                },
+                error: () => {
+                    alert("Erro na transmissão.");
+                    $('#dd-send-discord').text('Transmitir Discord').prop('disabled', false);
+                }
+            });
         }
 
         async #createUI() {
             UI.InfoMessage(this.UserTranslation.loadingMessage);
-            const troopsObj = this.isScavengingWorld ? await this.#getTroopsScavengingWorldObj() : await this.#getTroopsNonScavengingWorldObj();
+
+            const troopsObj = this.isScavengingWorld
+                ? await this.#getTroopsScavengingWorldObj()
+                : await this.#getTroopsNonScavengingWorldObj();
+
             const total = this.#buildTotalTroopsObj(troopsObj);
-            
-            // Calcula os Nukes verdadeiros em paralelo
             const nukes = await this.#getNukesData();
-            
             const t = this.UserTranslation;
 
             const groupsHtml = (() => {
-                let h = ''; $.each(this.#getGroupsObj(), (id, name) => { h += `<option value="${id}" ${String(game_data.group_id) === String(id) ? 'selected' : ''}>${name}</option>`; });
+                let h = '';
+
+                $.each(this.#getGroupsObj(), (id, name) => {
+                    h += `<option value="${id}" ${String(game_data.group_id) === String(id) ? 'selected' : ''}>${name}</option>`;
+                });
+
                 return `<select id="dd-group-select" onchange="villagesTroopsCounter.changeGroup(this)">${h}</select>`;
             })();
 
@@ -338,6 +656,7 @@
             </div>
             <div class="neon-stamp">[ ${this.#getServerTime()} ]</div>
         </div>
+
         <div class="neon-topbar">
             <span>${t.player}: <strong style="color:#00ff88;">${game_data.player.name}</strong> | ${t.server}: <strong style="color:#00ff88;">${game_data.world}</strong></span>
             <div class="neon-actions">
@@ -346,6 +665,7 @@
                 <button id="dd-send-discord" class="neon-btn neon-btn-discord">📡 ${t.sendDiscord}</button>
             </div>
         </div>
+
         <div class="neon-grid">
             <div class="neon-panel">
                 <div class="neon-panel-head"><h4>${t.summaryTotal}</h4></div>
@@ -358,52 +678,92 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr><td class="neon-label">${t.home}</td>${this.availableUnits.map(u => `<td>${this.#formatNumber(troopsObj.villagesTroops[u])}</td>`).join('')}</tr>
-                            ${this.isScavengingWorld ? `<tr><td class="neon-label">${t.scavenging}</td>${this.availableUnits.map(u => `<td>${this.#formatNumber(troopsObj.scavengingTroops[u])}</td>`).join('')}</tr>` : ''}
-                            <tr class="neon-total-row"><td class="neon-label">${t.total}</td>${this.availableUnits.map(u => `<td>${this.#formatNumber(total[u])}</td>`).join('')}</tr>
+                            <tr>
+                                <td class="neon-label">${t.home}</td>
+                                ${this.availableUnits.map(u => `<td>${this.#formatNumber(troopsObj.villagesTroops[u])}</td>`).join('')}
+                            </tr>
+                            <tr>
+                                <td class="neon-label">${t.support}</td>
+                                ${this.availableUnits.map(u => `<td>${this.#formatNumber(troopsObj.supportTroops[u])}</td>`).join('')}
+                            </tr>
+                            <tr>
+                                <td class="neon-label">${t.transit}</td>
+                                ${this.availableUnits.map(u => `<td>${this.#formatNumber(troopsObj.transitTroops[u])}</td>`).join('')}
+                            </tr>
+                            ${this.isScavengingWorld ? `
+                            <tr>
+                                <td class="neon-label">${t.scavenging}</td>
+                                ${this.availableUnits.map(u => `<td>${this.#formatNumber(troopsObj.scavengingTroops[u])}</td>`).join('')}
+                            </tr>` : ''}
+                            <tr class="neon-total-row">
+                                <td class="neon-label">${t.total}</td>
+                                ${this.availableUnits.map(u => `<td>${this.#formatNumber(total[u])}</td>`).join('')}
+                            </tr>
                         </tbody>
                     </table>
                 </div>
             </div>
+
             <div class="neon-panel-split">
                 <div class="neon-section">
                     <div class="neon-panel-head"><h4>${t.defensiveTotal}</h4></div>
                     <div class="neon-unit-grid">
-                        ${renderCard('spear', total.spear, 'LANÇAS')} ${renderCard('sword', total.sword, 'ESPADAS')}
-                        ${renderCard('heavy', total.heavy, 'PESADA')} ${renderCard('catapult', total.catapult, 'CATAS')}
+                        ${renderCard('spear', total.spear, 'LANÇAS')}
+                        ${renderCard('sword', total.sword, 'ESPADAS')}
+                        ${renderCard('heavy', total.heavy, 'PESADA')}
+                        ${renderCard('catapult', total.catapult, 'CATAS')}
                         ${total.archer !== undefined ? renderCard('archer', total.archer, 'ARQUEIROS') : ''}
                         ${total.knight !== undefined ? renderCard('knight', total.knight, 'PALADINO') : ''}
                     </div>
                 </div>
+
                 <div class="neon-section">
                     <div class="neon-panel-head"><h4>${t.offensiveTotal}</h4></div>
                     <div class="neon-unit-grid">
-                        ${renderCard('axe', total.axe, 'VIKINGS')} ${renderCard('spy', total.spy, 'BATEDOR')}
-                        ${renderCard('light', total.light, 'LEVE')} ${renderCard('ram', total.ram, 'ARÍETE')}
+                        ${renderCard('axe', total.axe, 'VIKINGS')}
+                        ${renderCard('spy', total.spy, 'BATEDOR')}
+                        ${renderCard('light', total.light, 'LEVE')}
+                        ${renderCard('ram', total.ram, 'ARÍETE')}
                         ${renderCard('catapult', total.catapult, 'CATAS')}
                         ${total.marcher !== undefined ? renderCard('marcher', total.marcher, 'ARQ. CAVALO') : ''}
                     </div>
-                    
-                    <div class="neon-panel-head" style="margin-top: 20px;"><h4>🔥 ANÁLISE DE NUKES</h4></div>
+
+                    <div class="neon-panel-head" style="margin-top: 20px;">
+                        <h4>🔥 ANÁLISE DE NUKES</h4>
+                    </div>
                     <div class="neon-unit-grid" style="grid-template-columns: repeat(4, 1fr);">
-                        <div class="neon-unit-card"><div class="neon-unit-value" style="color: #00d9ff;">${nukes.full}</div><div class="neon-unit-name">FULL</div></div>
-                        <div class="neon-unit-card"><div class="neon-unit-value" style="color: #00d9ff;">${nukes.threeQuarters}</div><div class="neon-unit-name">3/4 FULL</div></div>
-                        <div class="neon-unit-card"><div class="neon-unit-value" style="color: #00d9ff;">${nukes.half}</div><div class="neon-unit-name">1/2 FULL</div></div>
-                        <div class="neon-unit-card"><div class="neon-unit-value" style="color: #00d9ff;">${nukes.quarter}</div><div class="neon-unit-name">1/4 FULL</div></div>
+                        <div class="neon-unit-card">
+                            <div class="neon-unit-value" style="color: #00d9ff;">${nukes.full}</div>
+                            <div class="neon-unit-name">FULL</div>
+                        </div>
+                        <div class="neon-unit-card">
+                            <div class="neon-unit-value" style="color: #00d9ff;">${nukes.threeQuarters}</div>
+                            <div class="neon-unit-name">3/4 FULL</div>
+                        </div>
+                        <div class="neon-unit-card">
+                            <div class="neon-unit-value" style="color: #00d9ff;">${nukes.half}</div>
+                            <div class="neon-unit-name">1/2 FULL</div>
+                        </div>
+                        <div class="neon-unit-card">
+                            <div class="neon-unit-value" style="color: #00d9ff;">${nukes.quarter}</div>
+                            <div class="neon-unit-name">1/4 FULL</div>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
+
         <div class="neon-footer-box">
             <div class="neon-panel-head"><h4>${t.exportTroops}</h4></div>
             <div class="neon-bbcode-wrap">
                 <button id="dd-copy-bbcode" class="neon-btn">📋 ${t.copy}</button>
-                <textarea readonly id="dd-bbcode-area">${this.#getTroopsBBCode(total, nukes).trim()}</textarea>
+                <textarea readonly id="dd-bbcode-area">${this.#getTroopsBBCode(troopsObj, total, nukes).trim()}</textarea>
             </div>
             <div class="neon-credits">${t.credits}</div>
         </div>
     </div>
 </div>
+
 <style>
 .popup_box_content { min-width: 950px !important; background: transparent !important; padding: 0 !important; border: none !important; }
 .popup_box_close { background-color: #00ff88 !important; border-radius: 50% !important; margin: 10px !important; }
@@ -456,11 +816,22 @@
             Dialog.show(DIALOG_ID, html, Dialog.close());
             $('#popup_box_' + DIALOG_ID).css('width', 'unset');
             $('#dd-send-discord').on('click', () => this.#sendToDiscordEnhanced(total, nukes));
-            $('#dd-refresh').on('click', async () => { Dialog.close(); await this.init(); });
-            $('#dd-copy-bbcode').on('click', () => { $('#dd-bbcode-area').select(); document.execCommand('copy'); UI.SuccessMessage(t.bbCopied); });
+            $('#dd-refresh').on('click', async () => {
+                Dialog.close();
+                await this.init();
+            });
+            $('#dd-copy-bbcode').on('click', () => {
+                $('#dd-bbcode-area').select();
+                document.execCommand('copy');
+                UI.SuccessMessage(t.bbCopied);
+            });
         }
 
-        async changeGroup(obj) { this.#fetchHtmlPage(this.#generateUrl('overview_villages', null, { group: obj.value })); game_data.group_id = obj.value; await this.#createUI(); }
+        async changeGroup(obj) {
+            this.#fetchHtmlPage(this.#generateUrl('overview_villages', null, { group: obj.value }));
+            game_data.group_id = obj.value;
+            await this.#createUI();
+        }
     }
 
     window.villagesTroopsCounter = new VillagesTroopsCounter();
