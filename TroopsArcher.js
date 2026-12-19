@@ -543,7 +543,8 @@
             return bbCode;
         }
 
-        #sendToDiscordEnhanced(total, nukes) {
+        
+        #sendToDiscordEnhanced(troopsObj, total, nukes) {
             const playerName = game_data.player.name;
             const currentGroup = this.#getCurrentGroupName();
 
@@ -555,43 +556,76 @@
                 return;
             }
 
+            const labels = {
+                spear: 'Lanceiros',
+                sword: 'Espadachins',
+                axe: 'Vikings',
+                archer: 'Arqueiros',
+                spy: 'Batedores',
+                light: 'Cavalaria Leve',
+                marcher: 'Arqueiros a Cavalo',
+                heavy: 'Cavalaria Pesada',
+                ram: 'Aríetes',
+                catapult: 'Catapultas',
+                knight: 'Paladinos',
+                snob: 'Nobres'
+            };
+
+            // Formata as tropas de cada categoria
+            const formatTroops = troopSet => {
+                return this.availableUnits.map(unit =>
+                    `**${labels[unit] || unit}:** ${this.#formatNumber(troopSet[unit])}`
+                ).join('\n');
+            };
+
+            const fields = [
+                {
+                    name: "🏰 TROPAS NA ALDEIA",
+                    value: formatTroops(troopsObj.villagesTroops),
+                    inline: true
+                },
+                {
+                    name: "🚶 TROPAS EM TRÂNSITO",
+                    value: formatTroops(troopsObj.transitTroops),
+                    inline: true
+                },
+                {
+                    name: "🤝 APOIO ENVIADO",
+                    value: formatTroops(troopsObj.supportTroops),
+                    inline: true
+                }
+            ];
+
+            if (this.isScavengingWorld) {
+                fields.push({
+                    name: "🪓 TROPAS NAS BUSCAS",
+                    value: formatTroops(troopsObj.scavengingTroops),
+                    inline: true
+                });
+            }
+
+            fields.push({
+                name: "⚔️ TOTAL GERAL",
+                value: formatTroops(total),
+                inline: true
+            });
+
+            fields.push({
+                name: "🔥 ANÁLISE DE NUKES",
+                value:
+                    `**Fulls:** ${nukes.full}\n` +
+                    `**3/4 Fulls:** ${nukes.threeQuarters}\n` +
+                    `**1/2 Fulls:** ${nukes.half}\n` +
+                    `**1/4 Fulls:** ${nukes.quarter}`,
+                inline: true
+            });
+
             const embedData = {
                 content: `📊 **Relatório de Poder Militar - ${playerName}**`,
                 embeds: [
                     {
                         color: 3066993,
-                        fields: [
-                            {
-                                name: "🛡️ TROPAS DEFENSIVAS",
-                                value:
-                                    `<:lanceiro:1368839513891409972> **Lanças:** ${this.#formatNumber(total.spear)}\n` +
-                                    `<:espadachim:1368839514746785844> **Espadas:** ${this.#formatNumber(total.sword)}\n` +
-                                    `<:pesada:1368839517997498398> **Pesada:** ${this.#formatNumber(total.heavy)}\n` +
-                                    `<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}` +
-                                    `${total.archer !== undefined ? `\n🏹 **Arqueiros:** ${this.#formatNumber(total.archer)}` : ''}`,
-                                inline: true
-                            },
-                            {
-                                name: "⚔️ TROPAS OFENSIVAS",
-                                value:
-                                    `🪓 **Vikings:** ${this.#formatNumber(total.axe)}\n` +
-                                    `<:batedor:1368839512423137404> **Batedores:** ${this.#formatNumber(total.spy)}\n` +
-                                    `🐴 **Leve:** ${this.#formatNumber(total.light)}\n` +
-                                    `🐏 **Aríetes:** ${this.#formatNumber(total.ram)}\n` +
-                                    `<:catapulta:1368839516441280573> **Catas:** ${this.#formatNumber(total.catapult)}` +
-                                    `${total.marcher !== undefined ? `\n🏇 **Arq. Cavalo:** ${this.#formatNumber(total.marcher)}` : ''}`,
-                                inline: true
-                            },
-                            {
-                                name: "🔥 Análise de Nukes",
-                                value:
-                                    `**Fulls:** ${nukes.full}\n` +
-                                    `**3/4 Fulls:** ${nukes.threeQuarters}\n` +
-                                    `**1/2 Fulls:** ${nukes.half}\n` +
-                                    `**1/4 Fulls:** ${nukes.quarter}`,
-                                inline: true
-                            }
-                        ],
+                        fields: fields,
                         footer: {
                             text: `Mundo: ${game_data.world} | Grupo: ${currentGroup} | ${this.#getServerTime()}`
                         }
@@ -616,6 +650,7 @@
                 }
             });
         }
+
 
         async #createUI() {
             UI.InfoMessage(this.UserTranslation.loadingMessage);
